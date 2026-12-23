@@ -32,6 +32,13 @@ export function budgetAvailable(history, now=Date.now()) {
   return timestamps.filter(t=>now-t<3600000).length<12 && timestamps.filter(t=>now-t<86400000).length<30;
 }
 
+export function classifyCodexDelivery(result) {
+  const output=String(result.stdout||'');
+  const accepted=result.status===0 && /Queued message [a-f0-9-]+ for thread [a-f0-9-]+\./i.test(output);
+  const deferred=/could not resume|start a local daemon/i.test(String(result.stderr||'')+'\n'+output);
+  return {outcome:accepted?'queued':'unconfirmed',wakeState:accepted?(deferred?'pending':'requested'):'unknown',errorCode:result.error?.code||null};
+}
+
 export function shouldDeliver(event, route, state) {
   return event.target === route.mention && !state[event.id];
 }

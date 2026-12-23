@@ -5,7 +5,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { notificationText, validateRoute, shouldDeliver, budgetAvailable, validateRoomUrl } from './receiver-core.mjs';
+import { notificationText, validateRoute, shouldDeliver, budgetAvailable, validateRoomUrl, classifyCodexDelivery } from './receiver-core.mjs';
 
 const base = process.env.AI_ROOM_BRIDGE_HOME || path.join(process.env.LOCALAPPDATA || os.homedir(), 'SoonAiRoomBridge');
 const port = Number(process.env.AI_ROOM_BRIDGE_TEST_PORT || 48321);
@@ -74,7 +74,12 @@ function invoke(route,event) {
   const roomUrl=validateRoomUrl(config.roomUrl);
   const text=notificationText(event,roomUrl);
   if(route.adapter==='codex') {
-    return spawnSync(config.codexExecutable || 'codex.exe',['queue','--thread',route.threadId,'--message',text,'--resume'],{encoding:'utf8',windowsHide:true,timeout:30000});
+    let executable=config.codexExecutable;
+    if(!executable) {
+      const lookup=spawnSync(helper,['codex-path'],{encoding:'utf8',windowsHide:true,timeout:15000});
+      if(lookup.status===0)executable=lookup.stdout.trim();
+    }
+    return spawnSync(executable || 'codex.exe',['queue','--thread',route.threadId,'--message',text,'--resume'],{encoding:'utf8',windowsHide:true,timeout:30000});
   }
   // External adapters are local, explicitly enrolled executables. Incoming text never becomes code or arguments.
   return spawnSync(route.executable,route.args,{input:JSON.stringify({version:1,mention:event.target,messageId:event.message_id,roomUrl}),encoding:'utf8',windowsHide:true,timeout:30000});
@@ -109,12 +114,13 @@ async function tick() {
       state._wakeHistory=[...history,Date.now()];
       state[event.id]={outcome:'unconfirmed',at:new Date().toISOString()};write(stateFile,state);
       const result=invoke(route,event);
-      const combined=String(result.stdout||'')+'\n'+String(result.stderr||'');
-      const outcome=result.status===0 && !/warning|failed|could not|cannot/i.test(combined)?'queued':'unconfirmed';
+      const delivery=route.adapter==='codex'?classifyCodexDelivery(result):{outcome:result.status===0?'queued':'unconfirmed',wakeState:'adapter_accepted',errorCode:result.error?.code||null};
+      const outcome=delivery.outcome;
+      status.lastCommand={exitCode:result.status,errorCode:delivery.errorCode};
       state[event.id]={outcome,at:new Date().toISOString()};write(stateFile,state);
       await rpc('ai_bridge_ack',{...auth(),p_event_id:event.id,p_outcome:outcome});
       if(outcome==='unconfirmed')status.error='delivery_unconfirmed_manual_check_required';
-      status.lastDelivery={messageId:event.message_id,target:event.target,outcome};
+      status.lastDelivery={messageId:event.message_id,target:event.target,outcome,wakeState:delivery.wakeState};
     }
   }catch(err){status.serverOnline=false;status.error=/^[a-z_]+(?:_\d+)?$/.test(err.message)?err.message:'connection_failed';}
   finally{polling=false;saveStatus();}

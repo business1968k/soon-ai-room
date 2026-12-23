@@ -65,12 +65,26 @@ internal static class RoomReceiverHost {
         } else return 2;
         return 0;
     }
+    static string CodexPath() {
+        foreach(string item in (Environment.GetEnvironmentVariable("PATH")??"").Split(';')) {
+            try{string file=Path.Combine(item.Trim('"'),"codex.exe");if(File.Exists(file))return file;}catch{}
+        }
+        var query=new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"WindowsPowerShell\\v1.0\\powershell.exe"),
+            "-NoProfile -NonInteractive -Command \"Get-AppxPackage 'OpenAI.Codex' | Sort-Object Version -Descending | Select-Object -First 1 -ExpandProperty InstallLocation\"");
+        query.UseShellExecute=false;query.CreateNoWindow=true;query.RedirectStandardOutput=true;query.RedirectStandardError=true;
+        using(var process=Process.Start(query)) {
+            string output=process.StandardOutput.ReadToEnd().Trim();if(!process.WaitForExit(10000)){process.Kill();throw new Exception("codex_lookup_timeout");}
+            string file=Path.Combine(output,"app","resources","codex.exe");if(File.Exists(file))return file;
+        }
+        throw new Exception("codex_executable_missing");
+    }
     [STAThread]
     public static int Main(string[] args) {
         try {
             if(args.Length==0)return 2;
             if(args[0]=="install"){Install(Array.IndexOf(args,"--quiet")>=0);return 0;}
             if(args[0]=="run")return Run(args.Length>1?args[1]:null);
+            if(args[0]=="codex-path"){Console.Out.Write(CodexPath());return 0;}
             if((args[0]=="read"||args[0]=="write")&&args.Length==2)return Secret(args[0],args[1]);
             return 2;
         } catch {

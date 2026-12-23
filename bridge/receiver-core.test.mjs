@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validMention,validateRoute,notificationText,shouldDeliver,budgetAvailable,validateRoomUrl} from './receiver-core.mjs';
+import {validMention,validateRoute,notificationText,shouldDeliver,budgetAvailable,validateRoomUrl,classifyCodexDelivery} from './receiver-core.mjs';
 const thread='00000000-0000-0000-0000-000000000001';
 test('separate team mentions bind to separate local threads',()=>{
   assert.equal(validateRoute({mention:'메타팀장',adapter:'codex',threadId:thread}).mention,'메타팀장');
@@ -37,4 +37,9 @@ test('moving the room only requires a trusted HTTPS URL change',()=>{
   assert.throws(()=>validateRoomUrl('http://untrusted.example/'));
   assert.throws(()=>validateRoomUrl('https://user:secret@example.com/'));
   assert.throws(()=>validateRoomUrl('https://example.com/?token=secret'));
+});
+test('accepted queue with resume warning is distinct from a failed delivery',()=>{
+  const result=classifyCodexDelivery({status:0,stdout:'Queued message 00000000-0000-0000-0000-000000000002 for thread '+thread+'.',stderr:'Warning: message was queued, but could not resume thread: start a local daemon'});
+  assert.equal(result.outcome,'queued');assert.equal(result.wakeState,'pending');
+  assert.equal(classifyCodexDelivery({status:null,error:{code:'ENOENT'}}).outcome,'unconfirmed');
 });
