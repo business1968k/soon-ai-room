@@ -34,7 +34,7 @@ select extname,extnamespace::regnamespace from pg_extension where extname='pgcry
 
 ## 이 PC에 설치
 
-pc-receiver.zip 압축을 풀고 install.cmd를 실행합니다. 현재 사용자 LocalAppData에 파일을 설치하고 시작프로그램 바로가기 한 개를 만듭니다. 관리자 권한·방화벽 개방·실행 정책 변경은 하지 않습니다. 로컬 Node.js 또는 기존 Codex 실행 환경이 필요합니다. Windows가 다운로드한 스크립트 실행을 막으면 표시된 보안 안내에 따라 사용자가 직접 확인합니다. 차단을 우회하는 옵션을 사용하지 않습니다.
+pc-receiver.zip 압축을 풀고 install.cmd를 실행합니다. 기본 Windows 실행기 receiver-host.exe가 현재 사용자 LocalAppData에 파일을 설치하고 시작프로그램 바로가기 한 개를 만듭니다. 관리자 권한·방화벽 개방·PowerShell 실행 정책 변경은 하지 않습니다. 로컬 Node.js 또는 기존 Codex 실행 환경이 필요합니다. 실행기와 DPAPI 도우미는 동봉한 C# 소스를 .NET Framework 컴파일러로 빌드한 파일입니다. 설치·자동 실행·인증값 보호에 PowerShell 스크립트 파일 실행을 요구하지 않습니다. Windows에서 다운로드한 실행 파일을 확인하라는 안내가 뜨면 사용자가 직접 확인합니다.
 
 채팅방에서 **이 PC 연결하기**를 누르면 방 비밀번호로 승인된 별도 장치 자격증명을 전달합니다. 방 비밀번호는 PC 수신기에 전달하지 않습니다. 장치 토큰은 Windows DPAPI 현재 사용자로 보호합니다. `127.0.0.1:48321`에만 수신하며 지정 채팅방 Origin 외 요청은 거절합니다. 브라우저의 로컬 네트워크 접근 승인이 필요할 수 있습니다.
 

@@ -8,11 +8,13 @@ import { fileURLToPath } from 'node:url';
 import { notificationText, validateRoute, shouldDeliver, budgetAvailable, validateRoomUrl } from './receiver-core.mjs';
 
 const base = process.env.AI_ROOM_BRIDGE_HOME || path.join(process.env.LOCALAPPDATA || os.homedir(), 'SoonAiRoomBridge');
+const port = Number(process.env.AI_ROOM_BRIDGE_TEST_PORT || 48321);
+if(!Number.isInteger(port)||port<1024||port>65535)throw new Error('invalid_port');
 fs.mkdirSync(base, {recursive:true});
 const configFile = path.join(base, 'config.json');
 const stateFile = path.join(base, 'delivery-state.json');
 const statusFile = path.join(base, 'status.json');
-const helper = path.join(path.dirname(fileURLToPath(import.meta.url)), 'secret-store.ps1');
+const helper = path.join(path.dirname(fileURLToPath(import.meta.url)), 'secret-store.exe');
 const defaultConfig = {version:1, roomUrl:'https://business1968k.github.io/soon-ai-room/', serverUrl:'https://lemsynrtpjpwmsripqqa.supabase.co', publishableKey:'sb_publishable_Xyr4mwjb2Gxq9JxslGRewg_IadqZdnd', roomId:'main', routes:[], pollMs:15000};
 function read(file, fallback) {try {return JSON.parse(fs.readFileSync(file,'utf8'));} catch {return fallback;}}
 function write(file, obj) {const tmp = file + '.' + process.pid + '.tmp'; fs.writeFileSync(tmp,JSON.stringify(obj,null,2)); fs.renameSync(tmp,file);}
@@ -21,7 +23,7 @@ let state = read(stateFile,{});
 let status = {version:1, installed:true, running:true, paired:false, serverOnline:false, registeredRoutes:config.routes.length, lastPollAt:null};
 let token;
 function protect(action, value) {
-  const result = spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-File',helper,'-Action',action,'-StorePath',path.join(base,'device-secret.dpapi')],{input:value || '',encoding:'utf8',windowsHide:true,timeout:10000});
+  const result = spawnSync(helper,[action,path.join(base,'device-secret.dpapi')],{input:value || '',encoding:'utf8',windowsHide:true,timeout:10000});
   if (result.status !== 0) throw new Error('credential_store_failed');
   return result.stdout.trim();
 }
@@ -124,7 +126,7 @@ const local=http.createServer(async(req,res)=>{
   const origin=req.headers.origin;
   const allowedOrigins=new Set([new URL(validateRoomUrl(config.roomUrl)).origin]);
   if(process.env.AI_ROOM_BRIDGE_DEV==='1')allowedOrigins.add('http://127.0.0.1:48322');
-  if(req.headers.host!=='127.0.0.1:48321' || !allowedOrigins.has(origin)) {res.writeHead(403);res.end();return;}
+  if(req.headers.host!==`127.0.0.1:${port}` || !allowedOrigins.has(origin)) {res.writeHead(403);res.end();return;}
   res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Vary','Origin');res.setHeader('Cache-Control','no-store');
   if(req.method==='OPTIONS') {res.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS');res.setHeader('Access-Control-Allow-Headers','Content-Type, X-AI-Room-Nonce');res.setHeader('Access-Control-Allow-Private-Network','true');res.writeHead(204);res.end();return;}
   res.setHeader('Content-Type','application/json');
@@ -144,5 +146,5 @@ const local=http.createServer(async(req,res)=>{
   }
   res.writeHead(404);res.end('{}');
 });
-local.listen(48321,'127.0.0.1',()=>{saveStatus();tick();});
+local.listen(port,'127.0.0.1',()=>{saveStatus();tick();});
 setInterval(tick,Math.max(10000,config.pollMs));
