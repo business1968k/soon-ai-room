@@ -16,7 +16,7 @@ Deno.serve(async(req)=>{
  const origin=req.headers.get('Origin');
  const allowed=origin==='https://business1968k.github.io';
  const headers:Record<string,string>={'Content-Type':'application/json','Cache-Control':'no-store','Vary':'Origin'};
- if(allowed)Object.assign(headers,{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'content-type,apikey,authorization','Access-Control-Allow-Methods':'POST,OPTIONS'});
+ if(allowed)Object.assign(headers,{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'content-type,apikey,authorization,x-agent-token','Access-Control-Allow-Methods':'POST,OPTIONS'});
  const out=(v:unknown,status=200)=>new Response(JSON.stringify(v),{status,headers});
  if(origin&&!allowed)return out({error:'origin_denied'},403);
  if(req.method==='OPTIONS')return new Response(null,{status:204,headers});
@@ -25,8 +25,13 @@ Deno.serve(async(req)=>{
   const text=await req.text();if(text.length>50000)return out({error:'request_too_large'},413);
   const b=JSON.parse(text),room=String(b.room_id||'');let targets:string[]|null=null,agent:string|null=null;
   if(!/^[A-Za-z0-9_-]{2,40}$/.test(room))return out({error:'invalid_room'},400);
-  if(b.agent_target&&b.agent_token){
-   const {data,error}=await db.rpc('ai_media_agent_context',{p_target:b.agent_target,p_token:b.agent_token});
+  const headerToken=req.headers.get('x-agent-token');
+  if(headerToken!==null && b.agent_token!=null && headerToken!==b.agent_token)
+   return out({error:'unauthorized'},401);
+  if(headerToken!==null || b.agent_target!=null || b.agent_token!=null){
+   const token=headerToken??b.agent_token;
+   if(!b.agent_target||typeof token!=='string'||token.length!==64)return out({error:'unauthorized'},401);
+   const {data,error}=await db.rpc('ai_media_agent_context',{p_target:b.agent_target,p_token:token});
    if(error||data?.room_id!==room)return out({error:'unauthorized'},401);agent=data.target;targets=[agent!];
   }else if(b.device_id&&b.device_token){
    const {data,error}=await db.rpc('ai_media_device_context',{p_device_id:b.device_id,p_token:b.device_token});
