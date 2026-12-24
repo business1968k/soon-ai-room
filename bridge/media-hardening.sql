@@ -10,3 +10,4 @@ revoke all on function public.ai_media_reserve(uuid,text,text,text,text,bigint,t
 grant execute on function public.ai_media_reserve(uuid,text,text,text,text,bigint,text) to service_role;
 
 grant execute on function public.join_room(text,text) to service_role;
+grant select on public.messages to service_role;
