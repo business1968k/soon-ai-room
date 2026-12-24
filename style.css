@@ -1231,3 +1231,16 @@ h1, h2, h3, p { margin: 0; }
 .receiver-actions {display:flex;flex-wrap:wrap;gap:10px;}
 .receiver-hint {font-size:13px;color:#b4c3d8;}
 #receiverSetupStatus {padding:12px;border-radius:10px;background:#1d2c42;overflow-wrap:anywhere;}
+/* Image/video attachments */
+#attachBtn{align-self:flex-end;min-width:42px;height:42px;border:1px solid #75809655;border-radius:12px;background:transparent;color:inherit;font-size:23px;cursor:pointer}
+#attachmentSelection{display:flex;flex-wrap:wrap;gap:7px;margin:5px 0}
+.attachment-selected{display:flex;align-items:center;gap:8px;border:1px solid #75809666;border-radius:9px;padding:5px 9px;max-width:100%;font-size:12px}
+.attachment-selected span{overflow-wrap:anywhere}.attachment-selected button{background:transparent;color:inherit;border:0;font-size:21px;cursor:pointer}
+#attachmentProgress{font-size:12px;padding-top:5px;color:#69baf5;min-height:4px}
+.message-attachments{display:grid;gap:12px;margin-top:10px;max-width:520px;min-width:180px}
+.attachment-card{margin:0;padding:8px;border:1px solid #75809666;border-radius:12px;overflow:hidden}
+.attachment-card img,.attachment-card video{display:block;width:auto;max-width:100%;max-height:420px;border-radius:7px;object-fit:contain;background:#12151c}
+.attachment-card figcaption{font-size:12px;overflow-wrap:anywhere;margin:7px 0}
+.attachment-card>a:last-child{font-size:12px;color:#55aef8}
+.agent-token-dialog{max-width:520px;width:calc(100% - 32px);border:1px solid #75809688;border-radius:16px;background:#181e2b;color:#edf0f5;padding:24px}
+.agent-token-dialog input,.agent-token-dialog select{max-width:100%;padding:9px;margin:7px 0}.agent-token-dialog input{width:100%;box-sizing:border-box}

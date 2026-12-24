@@ -804,6 +804,7 @@
     body.className = 'msg-body' + (isLong ? ' is-long' : '') + (collapsed ? ' is-collapsed' : '');
     body.innerHTML = renderContentHtml(msg.content);
     bubble.appendChild(body);
+    window.AiRoomMedia.mount(bubble, msg.id, msg.content);
 
     if (isLong) {
       const foldBtn = document.createElement('button');
@@ -980,7 +981,7 @@
     if (!state.session || state.sending) return;
     if (mode() === 'supabase' && !(await window.AiRoomBridge.ensure({rpc, roomId:roomId(), passcode:state.session.passcode}))) return;
     const content = $.messageInput.value.replace(/\r\n/g, '\n').trim();
-    if (!content) { $.messageInput.focus(); return; }
+    if (!content && !window.AiRoomMedia.hasFiles()) { $.messageInput.focus(); return; }
     if (content.length > MAX_CHARS) { toast('메시지가 너무 길어요 (최대 20,000자)'); return; }
 
     state.sending = true;
@@ -992,7 +993,7 @@
       clientId: genId(),
     };
     try {
-      const raw = await api.send(state.session.passcode, payload);
+      const raw = window.AiRoomMedia.hasFiles() ? await window.AiRoomMedia.send(payload) : await api.send(state.session.passcode, payload);
       if (raw) {
         addOwnMessage(raw);
         $.messageInput.value = '';
@@ -1343,6 +1344,8 @@
 
   function init() {
     cacheDom();
+    window.AiRoomMedia.init(() => state.session && mode() === 'supabase' ? ({url:state.config.supabaseUrl,key:state.config.supabaseAnonKey,roomId:roomId(),passcode:state.session.passcode}) : null, toast);
+    window.AiRoomAgentAccess.init(rpc, () => state.session && mode() === 'supabase' ? ({roomId:roomId(),passcode:state.session.passcode}) : null, toast);
     initTheme();
     bindEvents();
     refreshLockMeta();
