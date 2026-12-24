@@ -68,7 +68,7 @@ Deno.serve(async(req)=>{
   if(b.action==='list'){
    if(!Array.isArray(b.message_ids)||b.message_ids.length>200||b.message_ids.some((id:unknown)=>!Number.isSafeInteger(id)||Number(id)<1))fail('invalid_message_ids');
    let allowedIds=b.message_ids;
-   if(agent){const {data:messages,error:me}=await db.from('messages').select('id,sender,mentions,content').eq('room_id',room).in('id',allowedIds);if(me)fail('list_failed');allowedIds=(messages||[]).filter(m=>m.sender===agent||m.mentions?.includes(agent)||m.content.includes('@'+agent)).map(m=>m.id);}
+   if(agent){const {data:messages,error:me}=await db.from('messages').select('id,sender,mentions,content').eq('room_id',room).in('id',allowedIds);if(me)fail('list_failed');allowedIds=(messages||[]).filter(m=>m.sender===agent||m.mentions?.includes(agent)||new RegExp('@'+agent+'(?![A-Za-z0-9_가-힣-])').test(m.content)).map(m=>m.id);}
    const {data,error}=await db.from('ai_room_media').select('id,message_id,original_name,mime,size,object_path').eq('room_id',room).eq('state','attached').in('message_id',allowedIds).order('created_at');
    if(error)fail('list_failed');
    const files=[];
