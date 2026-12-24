@@ -19,6 +19,7 @@
     '쑤릉이':  { name: '쑤릉이',  short: '쑤', cls: 'ssureung', avatar: 'av-ssureung', role: 'Meta Muse' },
     '코드엑스': { name: '코드엑스', short: '코', cls: 'codex', avatar: 'av-codex', role: 'Codex' },
   };
+  Object.setPrototypeOf(PARTICIPANTS, null);
   const STATUSES = ['일반', '요청', '진행중', '완료'];
   const MENTION_TARGETS = ['쑨크리', '어사이드', '쑤릉이', '코드엑스', '쑨'];
   const LONG_CHARS = 320;
@@ -131,7 +132,7 @@
   // ============================================================
   function extractMentions(content) {
     const s = String(content || '');
-    return MENTION_TARGETS.filter((t) => new RegExp('@' + t + '(?![가-힣A-Za-z0-9_])').test(s));
+    return MENTION_TARGETS.filter((t) => new RegExp('@' + t + '(?![가-힣A-Za-z0-9_-])').test(s));
   }
   function normalizeRow(r) {
     const content = String(r && r.content != null ? r.content : '');
@@ -402,6 +403,35 @@
       $.lockHint.hidden = true;
     }
   }
+  // Participant names are shared room metadata; credentials remain private.
+  let participantSignature = '';
+  function addParticipant(name, isAgent = true) {
+    if (!/^[A-Za-z0-9_가-힣-]{1,48}$/.test(name) || ['__proto__','constructor','prototype'].includes(name)) return;
+    if (!Object.hasOwn(PARTICIPANTS, name)) PARTICIPANTS[name] = {name,short:name.slice(0,1),cls:'codex',avatar:'av-codex',role:isAgent?'AI · 참여자':'참여자'};
+    MENTION_TARGETS.splice(0, MENTION_TARGETS.length, ...Object.keys(PARTICIPANTS));
+  }
+  function refreshParticipantControls() {
+    const selected=selectedParticipant();
+    $.whoGrid.replaceChildren();
+    Object.values(PARTICIPANTS).forEach(p=>{
+      const button=document.createElement('button');button.type='button';button.className='who-card'+(p.name===selected?' active':'');button.dataset.participant=p.name;button.setAttribute('role','radio');button.setAttribute('aria-checked',p.name===selected?'true':'false');
+      const avatar=document.createElement('span');avatar.className='avatar '+p.avatar;avatar.textContent=p.short;avatar.setAttribute('aria-hidden','true');const name=document.createElement('span');name.className='who-name';name.textContent=p.name;const role=document.createElement('span');role.className='who-role';role.textContent=p.role;button.append(avatar,name,role);$.whoGrid.append(button);
+    });
+    const mentionBox=document.querySelector('.tool-group[aria-label="멘션 넣기"]');mentionBox.replaceChildren();
+    Object.keys(PARTICIPANTS).filter(n=>n!=='쑨').forEach(name=>{const button=document.createElement('button');button.type='button';button.className='mention-insert m-codex';button.dataset.mention='@'+name;button.textContent='@'+name;mentionBox.append(button);});
+    $.filters.replaceChildren();
+    [['all','전체'],...Object.keys(PARTICIPANTS).filter(n=>n!=='쑨').map(n=>[n,'@'+n]),['active','요청·진행중']].forEach(([value,label])=>{const button=document.createElement('button');button.type='button';button.className='filter-chip'+(state.filter===value?' active':'');button.dataset.filter=value;button.append(document.createTextNode(label+' '));const count=document.createElement('span');count.className='filter-count';count.textContent=String(filterCount(value));button.append(count);$.filters.append(button);});
+  }
+  async function syncParticipants() {
+    if (mode() !== 'supabase') return;
+    try {
+      const rows=await rpc('list_room_participants',{p_room_id:roomId()});
+      if (!Array.isArray(rows)) return;
+      const sig=roomId()+JSON.stringify(rows);if(sig===participantSignature)return;
+      rows.forEach(row=>addParticipant(row.name,row.is_agent));participantSignature=sig;refreshParticipantControls();
+    } catch (_) { /* Keep existing known participants when offline. */ }
+  }
+
   function selectedParticipant() {
     const btn = $.whoGrid.querySelector('.who-card.active');
     return btn ? btn.dataset.participant : '쑨';
@@ -436,7 +466,9 @@
   async function handleLockSubmit(e) {
     if (e) e.preventDefault();
     if (state.lockBusy) return;
-    const participant = selectedParticipant();
+    const newName = document.getElementById('newParticipantName').value.trim();
+    const participant = newName || selectedParticipant();
+    if (!/^[A-Za-z0-9_가-힣-]{1,48}$/.test(participant) || ['__proto__','constructor','prototype'].includes(participant)) { showLockError('이름은 한글·영문·숫자·_·-로 1~48자 입력해 주세요.'); return; }
     const passcode = $.passcodeInput.value;
     if (!passcode) {
       showLockError('비밀번호를 입력해 주세요.');
@@ -453,6 +485,7 @@
         $.passcodeInput.select();
         return;
       }
+      if (newName) { if (mode() === 'supabase') await rpc('register_room_participant',{p_room_id:roomId(),p_passcode:passcode,p_name:newName}); addParticipant(newName); await syncParticipants(); }
       if (mode() === 'supabase' && !(await window.AiRoomBridge.ensure({rpc, roomId:roomId(), passcode}))) return;
       startSession({ mode: mode(), participant, passcode, roomId: roomId(), roomName: res.name || '전용 AI 채팅방' });
     } catch (err) {
@@ -690,7 +723,7 @@
   function filterCount(f) {
     if (f === 'all') return state.messages.length;
     if (f === 'active') return state.messages.filter((m) => m.status === '요청' || m.status === '진행중').length;
-    return state.messages.filter((m) => String(m.content).includes('@' + f)).length;
+    return state.messages.filter((m) => (m.mentions.includes(f) || extractMentions(m.content).includes(f))).length;
   }
   function updateFilterCounts() {
     $.filters.querySelectorAll('.filter-chip').forEach((chip) => {
@@ -704,7 +737,7 @@
     return state.messages.filter((m) => {
       if (f === 'all') return true;
       if (f === 'active') return m.status === '요청' || m.status === '진행중';
-      return String(m.content).includes('@' + f);
+      return (m.mentions.includes(f) || extractMentions(m.content).includes(f));
     });
   }
 
@@ -720,7 +753,8 @@
       return '<a class="msg-link" href="' + url + '" target="_blank" rel="noopener noreferrer">' + url + '</a>' + tail;
     });
     // 멘션 강조
-    h = h.replace(/@(쑨크리|어사이드|쑤릉이|코드엑스|쑨)(?![가-힣A-Za-z0-9_])/g, (m, name) => {
+    h = h.replace(/(<a\b[^>]*>[\s\S]*?<\/a>)|@([A-Za-z0-9_가-힣-]{1,48})(?![A-Za-z0-9_가-힣-])/g, (m, anchor, name) => {
+      if (anchor || !Object.hasOwn(PARTICIPANTS,name)) return m;
       const p = PARTICIPANTS[name];
       return '<span class="mention mention-' + (p ? p.cls : 'unknown') + '">@' + name + '</span>';
     });
@@ -1237,9 +1271,7 @@
     });
 
     // 멘션 삽입
-    document.querySelectorAll('.mention-insert').forEach((btn) => {
-      btn.addEventListener('click', () => insertMention(btn.dataset.mention));
-    });
+    document.querySelector('.tool-group[aria-label="멘션 넣기"]').addEventListener('click', (e) => { const btn=e.target.closest('.mention-insert'); if(btn) insertMention(btn.dataset.mention); });
 
     // 입력/전송
     $.messageInput.addEventListener('input', () => { autoGrow(); updateCharCount(); });
@@ -1345,14 +1377,16 @@
   function init() {
     cacheDom();
     window.AiRoomMedia.init(() => state.session && mode() === 'supabase' ? ({url:state.config.supabaseUrl,key:state.config.supabaseAnonKey,roomId:roomId(),passcode:state.session.passcode}) : null, toast);
-    window.AiRoomAgentAccess.init(rpc, () => state.session && mode() === 'supabase' ? ({roomId:roomId(),passcode:state.session.passcode}) : null, toast);
+    window.AiRoomAgentAccess.init(rpc, () => state.session && mode() === 'supabase' ? ({roomId:roomId(),passcode:state.session.passcode}) : null, toast, () => Object.keys(PARTICIPANTS).filter(n=>n!=='쑨'), syncParticipants);
     initTheme();
     bindEvents();
     refreshLockMeta();
 
     // 세션 복원: join_room(또는 로컬 비번) 검증을 통과해야만 채팅 화면을 보여 준다
     (async () => {
+      await syncParticipants();
       const restored = await restoreSession();
+      setInterval(syncParticipants,15000);
       if (!restored) {
         $.chatScreen.hidden = true;
         $.lockScreen.hidden = false;

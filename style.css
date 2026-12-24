@@ -1244,3 +1244,4 @@ h1, h2, h3, p { margin: 0; }
 .attachment-card>a:last-child{font-size:12px;color:#55aef8}
 .agent-token-dialog{max-width:520px;width:calc(100% - 32px);border:1px solid #75809688;border-radius:16px;background:#181e2b;color:#edf0f5;padding:24px}
 .agent-token-dialog input,.agent-token-dialog select{max-width:100%;padding:9px;margin:7px 0}.agent-token-dialog input{width:100%;box-sizing:border-box}
+.who-grid{max-height:300px;overflow-y:auto;overscroll-behavior:contain}
