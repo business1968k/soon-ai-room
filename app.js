@@ -13,7 +13,7 @@
 
   // ---------- 상수 ----------
   const PARTICIPANTS = {
-    '쑨':      { name: '쑨',      short: '쑨', cls: 'ssun',   avatar: 'av-ssun',   role: '사람 · 방장' },
+    '쑨':      { name: '쑨',      short: '쑨', cls: 'ssun',   avatar: 'av-ssun',   role: '사람 · 방장', isAgent: false },
     '쑨크리':  { name: '쑨크리',  short: '크', cls: 'pickle', avatar: 'av-pickle', role: '피클 AI' },
     '어사이드': { name: '어사이드', short: '어', cls: 'aside',  avatar: 'av-aside',  role: 'Aside AI' },
     '쑤릉이':  { name: '쑤릉이',  short: '쑤', cls: 'ssureung', avatar: 'av-ssureung', role: 'Meta Muse' },
@@ -434,7 +434,7 @@
     if (!/^[A-Za-z0-9_가-힣-]{1,48}$/.test(name) || ['__proto__','constructor','prototype'].includes(name)) return;
     const base=Object.hasOwn(baseParticipants,name)?baseParticipants[name]:null;
     const cls=isAgent ? modelClass(model || base?.role || '') : 'ssun';
-    PARTICIPANTS[name]={name,short:base?.short||name.slice(0,1),cls,avatar:'av-'+cls,
+    PARTICIPANTS[name]={name,isAgent,short:base?.short||name.slice(0,1),cls,avatar:'av-'+cls,
       role:isAgent ? (model || base?.role || '기타 AI') : (base?.role||'사람')};
     if(!MENTION_TARGETS.includes(name)) MENTION_TARGETS.push(name);
   }
@@ -525,6 +525,11 @@
     $.enterBtn.firstChild.textContent = busy ? '확인 중… ' : '입장하기 ';
   }
 
+  // Human browsers never need to contact a local receiver. Authentication stays separate.
+  function needsReceiver(participant) {
+    return mode() === 'supabase' && PARTICIPANTS[participant]?.isAgent !== false;
+  }
+
   async function handleLockSubmit(e) {
     if (e) e.preventDefault();
     if (state.lockBusy) return;
@@ -556,7 +561,7 @@
         el('newParticipantName').value='';el('newParticipantModel').value='';
         el('modelField').hidden=true;
       }
-      if (mode() === 'supabase' && !(await window.AiRoomBridge.ensure({rpc, roomId:roomId(), passcode}))) return;
+      if (needsReceiver(participant) && !(await window.AiRoomBridge.ensure({rpc, roomId:roomId(), passcode}))) return;
       startSession({ mode: mode(), participant, passcode, roomId: roomId(), roomName: res.name || '전용 AI 채팅방' });
     } catch (err) {
       console.error('[join]', err);
@@ -647,7 +652,7 @@
         try { sessionStorage.removeItem(K.session); } catch (_) { /* noop */ }
         return false;
       }
-      if (mode() === 'supabase' && !(await window.AiRoomBridge.ensure({rpc, roomId:roomId(), passcode:saved.passcode}))) return false;
+      if (needsReceiver(saved.participant) && !(await window.AiRoomBridge.ensure({rpc, roomId:roomId(), passcode:saved.passcode}))) return false;
       startSession({ ...saved, roomName: res.name || saved.roomName || '전용 AI 채팅방' });
       return true;
     } catch (err) {
@@ -1087,7 +1092,7 @@
 
   async function handleSend() {
     if (!state.session || state.sending) return;
-    if (mode() === 'supabase' && !(await window.AiRoomBridge.ensure({rpc, roomId:roomId(), passcode:state.session.passcode}))) return;
+    if (needsReceiver(state.session.participant) && !(await window.AiRoomBridge.ensure({rpc, roomId:roomId(), passcode:state.session.passcode}))) return;
     const content = $.messageInput.value.replace(/\r\n/g, '\n').trim();
     if (!content && !window.AiRoomMedia.hasFiles()) { $.messageInput.focus(); return; }
     if (content.length > MAX_CHARS) { toast('메시지가 너무 길어요 (최대 20,000자)'); return; }
