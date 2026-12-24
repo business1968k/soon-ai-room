@@ -405,22 +405,80 @@
   }
   // Participant names are shared room metadata; credentials remain private.
   let participantSignature = '';
-  function addParticipant(name, isAgent = true) {
+  const modelStyles = document.createElement('style');
+  document.head.append(modelStyles);
+  const baseParticipants = {...PARTICIPANTS};
+  const models = new Map([
+    ['codex','codex'],['코덱스','codex'],['코드엑스','codex'],
+    ['muse','ssureung'],['meta muse','ssureung'],['뮤즈','ssureung'],
+    ['aside','aside'],['어사이드','aside'],['pickle','pickle'],['피클','pickle']
+  ]);
+  function modelClass(model) {
+    const key=model.trim().toLowerCase();
+    if(!key)return 'unknown';
+    if(models.has(key))return models.get(key);
+    let hash=0;
+    for(const char of key) hash=(Math.imul(hash,31)+char.codePointAt(0))>>>0;
+    const cls='custom'+hash;
+    const hue=hash%360;
+    // Only derived integers enter CSS. The registered label is always rendered as text.
+    modelStyles.textContent +=
+      ':root{--c-'+cls+':hsl('+hue+' 84% 77%)}'+
+      '[data-theme="light"]{--c-'+cls+':hsl('+hue+' 72% 30%)}'+
+      '.av-'+cls+'{background:hsl('+hue+' 68% 40%);color:white}'+
+      '.mention-'+cls+'{color:var(--c-'+cls+');background:color-mix(in srgb,currentColor 12%,transparent)}';
+    models.set(key,cls);
+    return cls;
+  }
+  function addParticipant(name,isAgent=true,model='') {
     if (!/^[A-Za-z0-9_가-힣-]{1,48}$/.test(name) || ['__proto__','constructor','prototype'].includes(name)) return;
-    if (!Object.hasOwn(PARTICIPANTS, name)) PARTICIPANTS[name] = {name,short:name.slice(0,1),cls:'codex',avatar:'av-codex',role:isAgent?'AI · 참여자':'참여자'};
-    MENTION_TARGETS.splice(0, MENTION_TARGETS.length, ...Object.keys(PARTICIPANTS));
+    const base=Object.hasOwn(baseParticipants,name)?baseParticipants[name]:null;
+    const cls=isAgent ? modelClass(model || base?.role || '') : 'ssun';
+    PARTICIPANTS[name]={name,short:base?.short||name.slice(0,1),cls,avatar:'av-'+cls,
+      role:isAgent ? (model || base?.role || '기타 AI') : (base?.role||'사람')};
+    if(!MENTION_TARGETS.includes(name)) MENTION_TARGETS.push(name);
+  }
+  function tint(node,p) {
+    node.style.setProperty('--who','var(--c-'+p.cls+',var(--text-dim))');
+    node.style.setProperty('--who-soft','color-mix(in srgb,var(--who) 13%,transparent)');
+    node.dataset.model=p.role;
   }
   function refreshParticipantControls() {
     const selected=selectedParticipant();
     $.whoGrid.replaceChildren();
-    Object.values(PARTICIPANTS).forEach(p=>{
-      const button=document.createElement('button');button.type='button';button.className='who-card'+(p.name===selected?' active':'');button.dataset.participant=p.name;button.setAttribute('role','radio');button.setAttribute('aria-checked',p.name===selected?'true':'false');
-      const avatar=document.createElement('span');avatar.className='avatar '+p.avatar;avatar.textContent=p.short;avatar.setAttribute('aria-hidden','true');const name=document.createElement('span');name.className='who-name';name.textContent=p.name;const role=document.createElement('span');role.className='who-role';role.textContent=p.role;button.append(avatar,name,role);$.whoGrid.append(button);
-    });
-    const mentionBox=document.querySelector('.tool-group[aria-label="멘션 넣기"]');mentionBox.replaceChildren();
-    Object.keys(PARTICIPANTS).filter(n=>n!=='쑨').forEach(name=>{const button=document.createElement('button');button.type='button';button.className='mention-insert m-codex';button.dataset.mention='@'+name;button.textContent='@'+name;mentionBox.append(button);});
+    const mentionBox=document.querySelector('.tool-group[aria-label="멘션 넣기"]');
+    mentionBox.replaceChildren();
     $.filters.replaceChildren();
-    [['all','전체'],...Object.keys(PARTICIPANTS).filter(n=>n!=='쑨').map(n=>[n,'@'+n]),['active','요청·진행중']].forEach(([value,label])=>{const button=document.createElement('button');button.type='button';button.className='filter-chip'+(state.filter===value?' active':'');button.dataset.filter=value;button.append(document.createTextNode(label+' '));const count=document.createElement('span');count.className='filter-count';count.textContent=String(filterCount(value));button.append(count);$.filters.append(button);});
+    function filter(value,label,p) {
+      const button=document.createElement('button');
+      button.type='button';button.className='filter-chip'+(state.filter===value?' active':'');
+      button.dataset.filter=value;
+      if(p){
+        tint(button,p);
+        const dot=document.createElement('span');dot.className='filter-dot';
+        dot.setAttribute('aria-hidden','true');button.append(dot);button.title=p.role;
+      }
+      const count=document.createElement('span');count.className='filter-count';
+      count.textContent=String(filterCount(value));button.append(label+' ',count);$.filters.append(button);
+    }
+    filter('all','전체');
+    for(const p of Object.values(PARTICIPANTS)) {
+      const button=document.createElement('button');button.type='button';
+      button.className='who-card'+(p.name===selected?' active':'');
+      button.dataset.participant=p.name;button.setAttribute('role','radio');
+      button.setAttribute('aria-checked',String(p.name===selected));tint(button,p);
+      const avatar=document.createElement('span');avatar.className='avatar '+p.avatar;
+      avatar.textContent=p.short;avatar.setAttribute('aria-hidden','true');
+      const name=document.createElement('span');name.className='who-name';name.textContent=p.name;
+      const role=document.createElement('span');role.className='who-role';role.textContent=p.role;
+      button.append(avatar,name,role);$.whoGrid.append(button);
+      if(p.name==='쑨')continue;
+      const mention=document.createElement('button');mention.type='button';
+      mention.className='mention-insert m-'+p.cls;mention.title=p.role;
+      mention.dataset.mention=mention.textContent='@'+p.name;tint(mention,p);
+      mentionBox.append(mention);filter(p.name,'@'+p.name,p);
+    }
+    filter('active','요청·진행중');
   }
   async function syncParticipants() {
     if (mode() !== 'supabase') return;
@@ -428,7 +486,11 @@
       const rows=await rpc('list_room_participants',{p_room_id:roomId()});
       if (!Array.isArray(rows)) return;
       const sig=roomId()+JSON.stringify(rows);if(sig===participantSignature)return;
-      rows.forEach(row=>addParticipant(row.name,row.is_agent));participantSignature=sig;refreshParticipantControls();
+      for(const name of Object.keys(PARTICIPANTS)) delete PARTICIPANTS[name];
+      MENTION_TARGETS.length=0;
+      rows.forEach(row=>addParticipant(row.name,row.is_agent,row.model));
+      participantSignature=sig;refreshParticipantControls();
+      if(state.session){ renderHeader(); state.renderedSig=''; }
     } catch (_) { /* Keep existing known participants when offline. */ }
   }
 
@@ -485,7 +547,15 @@
         $.passcodeInput.select();
         return;
       }
-      if (newName) { if (mode() === 'supabase') await rpc('register_room_participant',{p_room_id:roomId(),p_passcode:passcode,p_name:newName}); addParticipant(newName); await syncParticipants(); }
+      if (newName) {
+        const model=el('newParticipantModel').value.trim();
+        if (mode()==='supabase') await rpc('register_room_participant',{p_room_id:roomId(),p_passcode:passcode,p_name:newName,p_model:model});
+        if(!PARTICIPANTS[newName]) addParticipant(newName,true,model);
+        await syncParticipants();
+        selectParticipant(newName);
+        el('newParticipantName').value='';el('newParticipantModel').value='';
+        el('modelField').hidden=true;
+      }
       if (mode() === 'supabase' && !(await window.AiRoomBridge.ensure({rpc, roomId:roomId(), passcode}))) return;
       startSession({ mode: mode(), participant, passcode, roomId: roomId(), roomName: res.name || '전용 AI 채팅방' });
     } catch (err) {
@@ -592,6 +662,7 @@
     const p = PARTICIPANTS[s.participant] || { name: s.participant, short: '?', avatar: 'av-unknown' };
     $.roomHash.textContent = '#' + s.roomId;
     $.meChip.innerHTML = '<span class="avatar ' + p.avatar + '" aria-hidden="true">' + esc(p.short) + '</span><span>' + esc(p.name) + '</span>';
+    tint($.meChip,p);
   }
 
   function updateConnUI() {
@@ -791,6 +862,7 @@
 
     const wrap = document.createElement('div');
     wrap.className = 'msg p-' + p.cls + (mine ? ' mine' : '');
+    tint(wrap,p);
     wrap.dataset.id = String(msg.id);
     wrap.dataset.sender = msg.sender;
     wrap.dataset.status = msg.status;
@@ -829,7 +901,9 @@
       select.appendChild(opt);
     });
 
-    head.append(sender, time, select);
+    const badge=document.createElement('span');
+    badge.className='model-label';badge.textContent=p.role || 'AI';
+    head.append(sender,badge,time,select);
 
     const bubble = document.createElement('div');
     bubble.className = 'msg-bubble';
@@ -1220,7 +1294,13 @@
     // 잠금 화면
     $.whoGrid.addEventListener('click', (e) => {
       const card = e.target.closest('.who-card');
-      if (card) selectParticipant(card.dataset.participant);
+      if (card) {
+        selectParticipant(card.dataset.participant);
+        el('newParticipantName').value='';el('modelField').hidden=true;
+      }
+    });
+    el('newParticipantName').addEventListener('input',()=>{
+      el('modelField').hidden=!el('newParticipantName').value.trim();
     });
     $.lockForm.addEventListener('submit', handleLockSubmit);
     $.togglePwBtn.addEventListener('click', () => {

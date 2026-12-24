@@ -1245,3 +1245,16 @@ h1, h2, h3, p { margin: 0; }
 .agent-token-dialog{max-width:520px;width:calc(100% - 32px);border:1px solid #75809688;border-radius:16px;background:#181e2b;color:#edf0f5;padding:24px}
 .agent-token-dialog input,.agent-token-dialog select{max-width:100%;padding:9px;margin:7px 0}.agent-token-dialog input{width:100%;box-sizing:border-box}
 .who-grid{max-height:300px;overflow-y:auto;overscroll-behavior:contain}
+.who-card[data-model].active{border-color:var(--who);background:var(--who-soft);box-shadow:0 0 0 3px var(--who-soft)}
+.who-card[data-model] .who-role,.me-chip[data-model],.filter-chip[data-model],.mention-insert[data-model]{color:var(--who)}
+.who-name,.who-role{overflow-wrap:anywhere;white-space:normal;max-width:100%}
+.filter-chip[data-model] .filter-dot{background:var(--who)}
+.filter-chip[data-model].active,.mention-insert[data-model],.model-label{background:var(--who-soft);color:var(--who)}
+.filter-chip[data-model].active{border-color:var(--who);box-shadow:0 0 0 3px var(--who-soft)}
+.filter-chip[data-model].active .filter-count{background:var(--who);color:var(--bg)}
+.model-label{display:inline-block;font-size:10.5px;font-weight:700;line-height:1.45;padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.msg[data-model] .msg-bubble{border-inline-start:3px solid var(--who)}
+.msg.mine[data-model] .msg-bubble{border-inline-start:1px solid var(--border);border-inline-end:3px solid var(--who);background:linear-gradient(var(--who-soft),var(--who-soft)),var(--bubble)}
+#modelField[hidden],#tokenModelField[hidden]{display:none}
+.tool-group[aria-label="멘션 넣기"]{max-height:6rem;overflow:auto;min-width:0;max-width:100%}
+.mention-insert{overflow-wrap:anywhere;max-width:100%}
