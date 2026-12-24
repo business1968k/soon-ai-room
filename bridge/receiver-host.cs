@@ -37,7 +37,7 @@ internal static class RoomReceiverHost {
     }
     static void Install(bool quiet) {
         string source=AppDomain.CurrentDomain.BaseDirectory;Directory.CreateDirectory(Home);
-        string[] files={"receiver-host.exe","secret-store.exe","receiver.mjs","receiver-core.mjs","launch.ps1","register-agent.ps1","uninstall.ps1"};
+        string[] files={"receiver-host.exe","secret-store.exe","receiver.mjs","receiver-core.mjs","media-client.mjs","launch.ps1","register-agent.ps1","uninstall.ps1"};
         foreach(string name in files){string src=Path.GetFullPath(Path.Combine(source,name)),dst=Path.GetFullPath(Path.Combine(Home,name));if(!src.Equals(dst,StringComparison.OrdinalIgnoreCase))File.Copy(src,dst,true);}
         string node=NodePath();Shortcut(node);
         // Explorer owns this normal user application; it should survive the installer exiting.
