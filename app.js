@@ -525,11 +525,6 @@
     $.enterBtn.firstChild.textContent = busy ? '확인 중… ' : '입장하기 ';
   }
 
-  // Human browsers never need to contact a local receiver. Authentication stays separate.
-  function needsReceiver(participant) {
-    return mode() === 'supabase' && PARTICIPANTS[participant]?.isAgent !== false;
-  }
-
   async function handleLockSubmit(e) {
     if (e) e.preventDefault();
     if (state.lockBusy) return;
@@ -561,7 +556,6 @@
         el('newParticipantName').value='';el('newParticipantModel').value='';
         el('modelField').hidden=true;
       }
-      if (needsReceiver(participant) && !(await window.AiRoomBridge.ensure({rpc, roomId:roomId(), passcode}))) return;
       startSession({ mode: mode(), participant, passcode, roomId: roomId(), roomName: res.name || '전용 AI 채팅방' });
     } catch (err) {
       console.error('[join]', err);
@@ -652,7 +646,6 @@
         try { sessionStorage.removeItem(K.session); } catch (_) { /* noop */ }
         return false;
       }
-      if (needsReceiver(saved.participant) && !(await window.AiRoomBridge.ensure({rpc, roomId:roomId(), passcode:saved.passcode}))) return false;
       startSession({ ...saved, roomName: res.name || saved.roomName || '전용 AI 채팅방' });
       return true;
     } catch (err) {
@@ -1092,7 +1085,6 @@
 
   async function handleSend() {
     if (!state.session || state.sending) return;
-    if (needsReceiver(state.session.participant) && !(await window.AiRoomBridge.ensure({rpc, roomId:roomId(), passcode:state.session.passcode}))) return;
     const content = $.messageInput.value.replace(/\r\n/g, '\n').trim();
     if (!content && !window.AiRoomMedia.hasFiles()) { $.messageInput.focus(); return; }
     if (content.length > MAX_CHARS) { toast('메시지가 너무 길어요 (최대 20,000자)'); return; }
@@ -1308,6 +1300,15 @@
       el('modelField').hidden=!el('newParticipantName').value.trim();
     });
     $.lockForm.addEventListener('submit', handleLockSubmit);
+    el('receiverOptions').onclick = () => el('receiverPlatforms').showModal();
+    el('setupWindows').onclick = async () => {
+      const session = state.session;
+      if (!session || mode() !== 'supabase') return toast('실제 채팅방에 입장한 후 연결할 수 있어요.');
+      if (!window.AiRoomBridge) return toast('수신기 설정을 불러오지 못했어요. 일반 채팅은 계속 사용할 수 있어요.');
+      el('receiverPlatforms').close();
+      const ready = await window.AiRoomBridge.ensure({rpc, roomId:session.roomId, passcode:session.passcode});
+      if (ready) toast('이 PC의 Windows 수신기가 연결되어 있어요.');
+    };
     $.togglePwBtn.addEventListener('click', () => {
       const show = $.passcodeInput.type === 'password';
       $.passcodeInput.type = show ? 'text' : 'password';

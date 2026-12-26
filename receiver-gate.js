@@ -1,4 +1,4 @@
-/* First-use PC setup; this gate is an operating requirement, not authorization. */
+/* Optional Windows setup, opened only on explicit request. */
 (() => {
   'use strict';
   const endpoint='http://127.0.0.1:48321';
@@ -20,7 +20,7 @@
       <li><button type="button" id="receiverPair">이 PC 연결하기</button></li>
       <li>담당 팀장에게 <strong>내 멘션 수신 등록</strong>을 요청하세요. 같은 수신기에 여러 팀장을 등록할 수 있습니다.</li></ol>
       <p id="receiverSetupStatus" role="status">수신기를 확인하고 있습니다…</p>
-      <div class="receiver-actions"><button type="button" id="receiverRecheck">설치·연결 다시 확인</button><button type="button" id="receiverCancel">나가기</button></div>
+      <div class="receiver-actions"><button type="button" id="receiverRecheck">설치·연결 다시 확인</button><button type="button" id="receiverCancel">채팅으로 돌아가기</button></div>
       <p class="receiver-hint">프로그램은 사용자가 직접 설치합니다. Windows에서 실행 확인이 나올 수 있습니다. 연결 후 로그인할 때 자동 실행됩니다. 다른 AI는 해당 AI용 실행 연결이 필요합니다.</p></div>`;
     document.body.append(dialog);return dialog;
   }
@@ -35,7 +35,7 @@
         try {
           const h=await health();
           if(h.ready){note.textContent='설치·실행·서버 연결·팀장 등록을 확인했습니다.';finish(true);return;}
-          note.textContent=!h.paired?'수신기 실행 확인. 이제 이 PC 연결하기를 눌러주세요.':!h.registeredRoutes?'PC 연결 완료. 팀장의 멘션을 등록하면 입장할 수 있습니다.':!h.serverOnline?'수신기는 실행 중이지만 서버에 연결되지 않았습니다.':'서버와 수신 상태를 확인하고 있습니다…';
+          note.textContent=!h.paired?'수신기 실행 확인. 이제 이 PC 연결하기를 눌러주세요.':!h.registeredRoutes?'PC 연결 완료. 팀장의 멘션을 등록하면 자동 수신이 시작됩니다.':!h.serverOnline?'수신기는 실행 중이지만 서버에 연결되지 않았습니다.':'서버와 수신 상태를 확인하고 있습니다…';
         }catch{note.textContent='이 PC의 수신기를 찾지 못했습니다. 설치 후 실행해 주세요. 브라우저가 로컬 네트워크 연결을 물으면 이 채팅방에 허용해 주세요.';}
       };
       panel.querySelector('#receiverPair').onclick=async()=>{
