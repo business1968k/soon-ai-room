@@ -1,0 +1,22 @@
+name: Linux receiver check
+on:
+  push:
+    paths:
+      - 'linux-receiver.tar.gz'
+      - '.github/workflows/linux-receiver-check.yml'
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install and exercise the packaged receiver without room credentials
+        run: |
+          set -eu
+          tar -xzf linux-receiver.tar.gz -C "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP/soon-ai-linux"
+          sh verify.sh
